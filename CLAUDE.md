@@ -15,7 +15,7 @@
 | `docs/美女写真网站-v1数据库设计.sql` | MySQL 8 数据库设计：25 张表，文首为设计约定，文末为种子数据。 |
 | `docs/美女写真网站-v1管理后台功能清单.md` | 管理后台规格。后台为独立应用，仅面向桌面端（≥1280px），与前台只共用数据库。 |
 | `docs/美女写真网站-v1管理后台原型.html` | 管理后台原型，同样是单文件；登录层与前台独立。 |
-| `gallery-monorepo/apps/mobile/README.md` | Android 客户端（Expo React Native）说明：技术栈、目录结构、原生模块 / Config Plugin、Gradle / Maven 国内镜像、本地运行与打包、功能清单与已知限制。 |
+| `gallery-monorepo/apps/mobile/README.md` | Android 客户端（Expo React Native）说明：技术栈、目录结构、应用截图（`docs/screenshots/android/`）、原生模块 / Config Plugin、Gradle / Maven 国内镜像、本地运行与打包、`manage.ps1 mobile` 命令、功能清单与已知限制。 |
 
 跨文件保持一致是主要维护工作：修改规则或字段时，需同步更新 SQL（表结构、注释、种子数据）、对应功能清单，以及行为可见的两个原型。
 
@@ -25,11 +25,11 @@
 |---|---|
 | `scripts/docker-compose.yml` | MySQL 8 + Redis 7.4 + RabbitMQ 4.4 + Mailpit + RustFS + API + Web + Admin 编排；Mailpit 捕获开发环境邮件，首次启动执行建表与演示数据。`observability` profile 额外提供 Alloy + Prometheus + Loki + Tempo + Grafana。 |
 | `scripts/observability/` | 可观测性栈配置：Alloy 采集、Prometheus / Loki / Tempo 存储配置、Grafana 数据源与看板 provisioning。 |
-| `manage.ps1` | 根目录运维脚本：up/down/restart/reset/build/logs/cli/status/init/pull/dev/obs；`-Target obs` 管理可观测性栈，down / reset 会一并清理 obs 容器与数据卷。 |
+| `manage.ps1` | 根目录运维脚本：up/down/restart/reset/build/logs/cli/status/init/pull/dev/obs；`-Target obs` 管理可观测性栈，down / reset 会一并清理 obs 容器与数据卷。`-Action mobile -MobileTask <task>`（可简写 `manage.ps1 mobile <task>`）管理 Android 客户端：status / setup / prebuild / start / run / debug / release / install / check / clean / devices / logcat，参数 `-Variant`、`-Arch`、`-Port`、`-Device`、`-ApiBaseUrl`、`-Force`。 |
 | `scripts/init/02-demo-data.sql` | 演示数据（37 套图集 / 1140 条媒体 / 公告 / 评论 / 收藏 / 订单），由 `scripts/generate-demo-data.mjs` 生成。 |
 | `gallery-monorepo/apps/web` | Next.js 15 App Router 前台，Tailwind CSS v4 + SWR；通过 rewrites 代理 `/api`。 |
 | `gallery-monorepo/apps/admin` | React + Vite + React Router 管理后台，Tailwind CSS v4 + SWR；全局客户端状态（登录会话、Toast、Confirm）用 Zustand；开发端口 3002。 |
-| `gallery-monorepo/apps/mobile` | Expo SDK 58 + React Native 0.88 Android 客户端（CNG，不提交 `android/`）：Expo Router 58（`src/app/`，`expo-router/ui` 自定义顶部标签导航）、TanStack Query + Zustand、FlashList / expo-image / expo-video、Reanimated + Gesture Handler；本地 Expo Module `modules/sylvie-file-kit` 负责保存 ZIP / 图片到系统目录；`plugins/withAndroidMirrors.js` + `scripts/gradle-china-mirrors.init.gradle` 提供 Gradle / Maven 国内镜像。详见 `apps/mobile/README.md`。 |
+| `gallery-monorepo/apps/mobile` | Expo SDK 58 + React Native 0.88 Android 客户端（CNG，不提交 `android/`）：Expo Router 58（`src/app/`，`expo-router/ui` 自定义顶部标签导航）、TanStack Query + Zustand、FlashList / expo-image / expo-video、Reanimated + Gesture Handler；本地 Expo Module `modules/sylvie-file-kit` 负责保存 ZIP / 图片到系统目录；`plugins/withAndroidMirrors.js` + `scripts/gradle-china-mirrors.init.gradle` 提供 Gradle / Maven 国内镜像与现代 CMake。构建 / 打包 / 安装 / 检查由 `manage.ps1 mobile <task>` 统一入口；截图存于 `docs/screenshots/android/`，详见 `apps/mobile/README.md`。 |
 | `gallery-monorepo/apps/api` | Hono API：JWT、Agent 令牌、MySQL 参数化查询、RustFS 对象存储、Sharp 图片处理、ZIP 下载、MCP。分层：`routes/` 用 `@hono/zod-openapi` 的 `createRoute` 声明接口 → `controllers/` 处理请求 → `services/` 编排业务 → `sql/` 构建参数化 SQL。`/api/docs` 为 Scalar 文档页，`/api/openapi.json` 由路由声明自动生成；`/api/mcp` 为 MCP Streamable HTTP 端点（见 `apps/api/MCP.md`）；可观测性接入与查看方式见 `apps/api/OBSERVABILITY.md`。 |
 | `gallery-monorepo/packages/types` | API 响应、DTO、枚举常量；Web 与 API 共用。 |
 | `gallery-monorepo/packages/db` | Drizzle schema（25 张表，`src/schema/`）、mysql2 连接池、事务与参数化查询封装。 |
@@ -64,7 +64,7 @@ pnpm dev:admin      # http://localhost:3002
 
 演示账号密码均为 `123456`：`admin@sylvie.cc`（管理员，后台也可输入简写 `admin`）、`demo@sylvie.cc`（注册会员）、`vip@sylvie.cc`（付费会员）。开发验证码固定为 `123456`。
 
-Android 客户端（`apps/mobile`）需 JDK 17、Android SDK 37.x 与已连接设备 / 雷电模拟器：先 `node apps/mobile/scripts/install-gradle-mirrors.mjs` 安装国内镜像 init 脚本，再 `pnpm --filter @sylvie/mobile prebuild`、`pnpm --filter @sylvie/mobile android`（或启动 Metro 后 `adb reverse tcp:8081 tcp:8081`）。应用默认请求 `http://172.16.1.2:3100`（雷电模拟器网关访问宿主机；若 sylvie API 使用 compose 默认 3000 端口，请在应用「服务器设置」改为 `http://172.16.1.2:3000` 或构建前设置 `EXPO_PUBLIC_API_BASE_URL`）。本机若 3000 / 3306 / 6379 / 9000 / 9001 被其他项目占用，可用 `MYSQL_PORT=3307 REDIS_PORT=6380 RABBITMQ_PORT=5673 MAILPIT_UI_PORT=8026 MAILPIT_SMTP_PORT=1026 S3_PORT=9002 S3_CONSOLE_PORT=9003 API_PORT=3100 docker compose -f scripts/docker-compose.yml up -d mysql redis rabbitmq mailpit rustfs api` 启动配对后端。完整说明见 `apps/mobile/README.md`。
+Android 客户端（`apps/mobile`）需 JDK 17、Android SDK 37.x（Platform 37.x / Build-Tools 37.0.0 / CMake 4.1.2）、已连接设备 / 雷电模拟器：推荐用根脚本 `pwsh ./manage.ps1 mobile setup`（pnpm install + 安装 Gradle 国内镜像 init 脚本）→ `pwsh ./manage.ps1 mobile prebuild` → `pwsh ./manage.ps1 mobile run`（构建 Debug、安装、adb reverse 并启动 Metro）；打包用 `pwsh ./manage.ps1 mobile release`（产物另存 `apps/mobile/dist/android/`），检查用 `pwsh ./manage.ps1 mobile check`，状态用 `pwsh ./manage.ps1 mobile status`。等价手工命令：`node apps/mobile/scripts/install-gradle-mirrors.mjs` → `pnpm --filter @sylvie/mobile prebuild` → `pnpm --filter @sylvie/mobile android`（或启动 Metro 后 `adb reverse tcp:8081 tcp:8081`）。应用默认请求 `http://172.16.1.2:3100`（雷电模拟器网关访问宿主机；若 sylvie API 使用 compose 默认 3000 端口，请在应用「服务器设置」改为 `http://172.16.1.2:3000` 或构建前设置 `EXPO_PUBLIC_API_BASE_URL`）。本机若 3000 / 3306 / 6379 / 9000 / 9001 被其他项目占用，可用 `MYSQL_PORT=3307 REDIS_PORT=6380 RABBITMQ_PORT=5673 MAILPIT_UI_PORT=8026 MAILPIT_SMTP_PORT=1026 S3_PORT=9002 S3_CONSOLE_PORT=9003 API_PORT=3100 docker compose -f scripts/docker-compose.yml up -d mysql redis rabbitmq mailpit rustfs api` 启动配对后端。完整说明见 `apps/mobile/README.md`。
 
 API 启动后可访问 `http://localhost:3000/api/docs` 查看接口文档，OpenAPI JSON 位于 `/api/openapi.json`。接口定义以 `createRoute` 声明为准，新增/调整接口时同步更新路由声明、validators 与响应模型。
 

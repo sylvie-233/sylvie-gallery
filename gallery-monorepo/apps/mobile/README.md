@@ -2,6 +2,30 @@
 
 与 `apps/web` 前台、`apps/api` 配对的原生 Android 应用：深色 + 玫红视觉语言、完整的图集浏览与会员/积分解锁流程，仅面向 Android（通过 Continuous Native Generation 生成原生工程，不手改 `android/`）。
 
+## 应用截图（Release APK）
+
+以下截图取自 Release APK（雷电模拟器 x86_64 / Android 14，干净演示数据），原始文件位于仓库 `docs/screenshots/android/`：
+
+| 首页 | 图集 | 瀑布流 |
+| --- | --- | --- |
+| ![首页](../../../docs/screenshots/android/home.png) | ![图集](../../../docs/screenshots/android/albums.png) | ![瀑布流](../../../docs/screenshots/android/waterfall.png) |
+
+| 标签云 | 图集预览（未解锁 · 水印） | 积分解锁 / 付费会员入口 |
+| --- | --- | --- |
+| ![标签云](../../../docs/screenshots/android/tags.png) | ![图集预览](../../../docs/screenshots/android/album-preview.png) | ![解锁入口](../../../docs/screenshots/android/album-lock.png) |
+
+| 已解锁 · 视频与下载 | 全屏灯箱 | 会员中心 |
+| --- | --- | --- |
+| ![已解锁详情](../../../docs/screenshots/android/album-unlocked.png) | ![全屏灯箱](../../../docs/screenshots/android/lightbox.png) | ![会员中心](../../../docs/screenshots/android/membership.png) |
+
+| 付费会员 | 个人中心 | 我的通知 |
+| --- | --- | --- |
+| ![付费会员](../../../docs/screenshots/android/membership-paid.png) | ![个人中心](../../../docs/screenshots/android/profile.png) | ![我的通知](../../../docs/screenshots/android/notifications.png) |
+
+| 用户菜单 | 我的购买 | 登录（不展示演示信息） |
+| --- | --- | --- |
+| ![用户菜单](../../../docs/screenshots/android/user-menu.png) | ![我的购买](../../../docs/screenshots/android/purchases.png) | ![登录](../../../docs/screenshots/android/login.png) |
+
 ## 技术栈
 
 | 领域 | 选型 |
@@ -91,6 +115,39 @@ apps/mobile/
 >
 > **Windows 长路径与 CMake 版本**：pnpm 的 `.pnpm/...` 路径较深，C++ 构建目录（`node_modules/.pnpm/.../android/.cxx/.../prefab/...`）很容易超过 260 字符。SDK 自带的 CMake 3.22.1 附带的 Ninja 1.10 不识别长路径，会反复重跑 CMake 并报 `ninja: error: manifest 'build.ninja' still dirty after 100 tries`。`withAndroidMirrors` 会在 prebuild 时自动检测 `ANDROID_HOME/cmake/` 下已安装的 CMake 4.x（自带 Ninja 1.12+，支持长路径）并写入 `externalNativeBuild.cmake.version`；若仅安装了 3.22.1，请通过 Android SDK Manager 安装 CMake 4.1.2（本机已安装于 `D:\MyApp\android\sdk\cmake\4.1.2`），并确保系统开启 `LongPathsEnabled=1`。在 MSVC `cl` 编译环境中执行构建亦可减少工具链探测问题。
 
+## 快捷命令（manage.ps1）
+
+仓库根目录的 `manage.ps1` 已集成移动端任务（PowerShell 7+，建议在仓库根目录执行）：
+
+```powershell
+pwsh ./manage.ps1 mobile status            # 工具链 / SDK / CMake / 设备 / 镜像注入 / APK 产物
+pwsh ./manage.ps1 mobile setup             # pnpm install + 安装 Gradle 镜像 init 脚本
+pwsh ./manage.ps1 mobile prebuild          # expo prebuild --clean --no-install，并校验镜像与 CMake 注入
+pwsh ./manage.ps1 mobile run               # 按设备 ABI 构建 Debug → 安装 → adb reverse → Metro → 打开 App
+pwsh ./manage.ps1 mobile start             # 仅启动 Metro（--dev-client --localhost；自动 adb reverse）
+pwsh ./manage.ps1 mobile debug             # 仅构建 Debug APK（默认按设备 ABI，无设备 x86_64；多设备用 -Device 或 -Arch 指定）
+pwsh ./manage.ps1 mobile release           # 打包 Release APK（arm64-v8a + x86_64）并复制到 dist/android/
+pwsh ./manage.ps1 mobile install           # 安装已有 APK（默认 release，可 -Variant debug）
+pwsh ./manage.ps1 mobile check             # tsc / ESLint / Vitest / expo-doctor
+pwsh ./manage.ps1 mobile clean             # 停止 Gradle 并清理 android/、.expo/、dist/ 与本地模块构建产物
+pwsh ./manage.ps1 mobile devices           # adb 设备列表（型号 / Android / ABI）
+pwsh ./manage.ps1 mobile logcat -Follow    # 查看 App 日志（-Tail 指定行数）
+```
+
+常用参数：
+
+| 参数 | 说明 |
+|---|---|
+| `-MobileTask <task>` / 第二个位置参数 | 任务名；`pwsh ./manage.ps1 mobile release` 等价于 `-Action mobile -MobileTask release` |
+| `-Device <serial>` | 多设备时指定目标，例如 `-Device emulator-5554` |
+| `-Port <port>` | `start` / `run` 的 Metro 端口，默认 `8081`（被占用时可改为 `8090` 等） |
+| `-Arch <abi[,abi]>` | Debug / Release 目标 ABI（`arm64-v8a`、`x86_64`、`armeabi-v7a`、`x86`，英文逗号分隔） |
+| `-ApiBaseUrl <url>` | 构建 / 启动 Metro 时注入 `EXPO_PUBLIC_API_BASE_URL`（如 `http://172.16.1.2:3000`） |
+| `-Force` | `debug` / `release` 禁用 Gradle 构建缓存；`start` / `run` 清除 Metro 缓存（`--clear`） |
+| `-Variant debug\|release` | `install` 安装的 APK 类型，默认 `release` |
+
+> 应用代码默认 API 地址为 `http://172.16.1.2:3100`。若通过 `manage.ps1 up` 使用默认 `API_PORT=3000`，请传 `-ApiBaseUrl http://172.16.1.2:3000` 或在应用内「服务器设置」修改。
+
 ## 本地开发
 
 前置：Node.js ≥ 20、pnpm ≥ 9、Docker、JDK 17、Android SDK（Platform 37.x 与 Build-Tools 37.0.0）、CMake 4.x（Windows 长路径所需，见下文镜像与构建说明）、已连接的 Android 模拟器 / 真机（本项目在雷电模拟器 x86_64 / Android 14 上验收）。确保 `ANDROID_HOME` 指向 SDK 目录。
@@ -133,6 +190,8 @@ node apps/mobile/scripts/install-gradle-mirrors.mjs
 pnpm --filter @sylvie/mobile prebuild
 ```
 
+也可直接用 `pwsh ./manage.ps1 mobile setup`（安装依赖 + 镜像 init 脚本）与 `pwsh ./manage.ps1 mobile prebuild`（prebuild 并校验镜像 / CMake 注入）。
+
 ### 3. 连接模拟器 / 真机
 
 ```bash
@@ -150,6 +209,15 @@ adb shell "curl -s http://172.16.1.2:3100/health"   # 雷电模拟器访问宿�
 可在应用内「登录页底部服务器地址」或「设置 → 修改地址」随时切换，带「测试连接」；也可在构建前设置 `EXPO_PUBLIC_API_BASE_URL`。
 
 ### 4. 运行（开发热更新）
+
+```powershell
+# 推荐：自动按设备 ABI 构建 Debug、安装、adb reverse 并启动 Metro 打开 App
+pwsh ./manage.ps1 mobile run
+# 也可指定设备 / 端口 / API 地址
+pwsh ./manage.ps1 mobile run -Device emulator-5554 -Port 8090 -ApiBaseUrl http://172.16.1.2:3100
+```
+
+或直接使用 pnpm / Expo CLI：
 
 ```bash
 # 编译 Debug 包、安装到设备并启动 Metro（二选一）
@@ -169,9 +237,23 @@ adb reverse tcp:8081 tcp:8081
 pnpm --filter @sylvie/mobile typecheck
 pnpm --filter @sylvie/mobile lint
 pnpm --filter @sylvie/mobile test
+pnpm --filter @sylvie/mobile run doctor
+# 或一次执行全部：pwsh ./manage.ps1 mobile check
 ```
 
 ## 打包 APK
+
+推荐使用 `manage.ps1`（注入国内镜像；Debug 默认按已连接设备 ABI，Release 默认 `arm64-v8a + x86_64` 并复制到 `dist/android/`）：
+
+```powershell
+pwsh ./manage.ps1 mobile debug              # Debug APK（默认按已连接设备 ABI，无设备回退 x86_64；多设备需 -Device 或 -Arch）
+pwsh ./manage.ps1 mobile debug -Arch arm64-v8a,x86_64
+pwsh ./manage.ps1 mobile release            # Release APK（arm64-v8a + x86_64）
+pwsh ./manage.ps1 mobile release -Arch x86_64 -Force
+pwsh ./manage.ps1 mobile install -Variant release
+```
+
+或直接调用 Gradle：
 
 ```bash
 cd apps/mobile/android
