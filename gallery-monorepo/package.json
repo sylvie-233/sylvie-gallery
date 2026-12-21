@@ -14,6 +14,8 @@
     "dev:api": "pnpm --filter @sylvie/api dev",
     "dev:web": "pnpm --filter @sylvie/web dev",
     "dev:admin": "pnpm --filter @sylvie/admin dev",
+    "dev:mobile": "pnpm --filter @sylvie/mobile start",
+    "android": "pnpm --filter @sylvie/mobile android",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",

@@ -13,6 +13,7 @@ import type {
   Role,
   SortType,
 } from './constants.js';
+import type { PageResult } from './common.js';
 
 /**
  * 当前登录用户资料。
@@ -360,5 +361,40 @@ export interface AuthorDetailDto {
 
 /** 未读通知数。 */
 export interface UnreadCount {
+  unread: number;
+}
+
+/** 发送邮箱验证码结果；开发环境 `demoCode` 回传固定验证码。 */
+export interface SendCodeResult {
+  sent: boolean;
+  expiresIn: number;
+  demoCode?: string;
+}
+
+/** 收藏 / 取消收藏结果：`favCount` 为操作后的最新收藏数。 */
+export interface FavoriteResult {
+  favorited: boolean;
+  favCount: number;
+}
+
+/**
+ * 积分解锁结果。
+ * `already` 表示已解锁或付费会员 / 管理员，本次未扣分；
+ * `pointsCost` 为本次实际消耗积分，`points` 为操作后的积分余额。
+ */
+export interface UnlockResult {
+  access: boolean;
+  already: boolean;
+  pointsCost: number;
+  points: number;
+}
+
+/** 订阅 / 取消订阅结果。 */
+export interface SubscriptionResult {
+  subscribed: boolean;
+}
+
+/** 通知分页结果：在通用分页上附带未读总数 `unread`（不随 filter 变化）。 */
+export interface NotificationPageResult extends PageResult<NotificationDto> {
   unread: number;
 }

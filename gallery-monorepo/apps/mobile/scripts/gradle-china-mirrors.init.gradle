@@ -1,0 +1,60 @@
+// ============================================================================
+// Gradle 国内镜像初始化脚本（覆盖主工程与 includeBuild 复合构建，如 RN / Expo 插件）
+//
+// 为什么需要：settings.gradle 里的 includeBuild(react-native-gradle-plugin /
+// expo-gradle-plugin) 是独立的 composite build，只使用它们自己 settings.gradle.kts
+// 中声明的 mavenCentral()/google()，不会继承主工程的仓库配置。init 脚本作用于构建树
+// 中的每一个 build，因此可以覆盖这部分下载。
+//
+// 仅对包含 "sylvie-gallery" 的工程生效，不影响本机其它 Gradle 项目。
+//
+// 用法（任选其一）：
+//   1) 安装为全局 init 脚本：node apps/mobile/scripts/install-gradle-mirrors.mjs
+//      → 写入 $GRADLE_USER_HOME/init.d/sylvie-china-mirrors.gradle；
+//   2) 手动传入：./gradlew <task> --init-script gradle/china-mirrors.init.gradle
+// ============================================================================
+
+def sylvieMirrors = [
+  'https://maven.aliyun.com/repository/google',
+  'https://maven.aliyun.com/repository/public',
+  'https://maven.aliyun.com/repository/central',
+  'https://maven.aliyun.com/repository/gradle-plugin',
+  'https://mirrors.cloud.tencent.com/nexus/repository/maven-public/',
+  'https://repo.huaweicloud.com/repository/maven/',
+  'https://www.jitpack.io',
+]
+
+def inSylvieWorkspace = { File dir ->
+  dir != null && dir.absolutePath.replace('\\', '/').toLowerCase().contains('/sylvie-gallery/')
+}
+
+def sylvieAddMirrors = { repositories ->
+  sylvieMirrors.each { mirrorUrl ->
+    def exists = repositories.any { repo ->
+      repo.hasProperty('url') && repo.url?.toString()?.startsWith(mirrorUrl)
+    }
+    if (!exists) {
+      repositories.maven { repo ->
+        repo.name = "SylvieMirror-${mirrorUrl.replaceAll(/[^a-zA-Z0-9]+/, '-')}"
+        repo.url = uri(mirrorUrl)
+      }
+    }
+  }
+}
+
+// 主工程与 included build 的 settings（pluginManagement）——在 settings 评估前注入。
+gradle.beforeSettings { settings ->
+  if (!inSylvieWorkspace(settings.settingsDir)) {
+    return
+  }
+  sylvieAddMirrors(settings.pluginManagement.repositories)
+}
+
+// 所有 project（含 included build）的 buildscript 与依赖仓库——早于 build 脚本执行。
+gradle.beforeProject { project ->
+  if (!inSylvieWorkspace(project.rootDir)) {
+    return
+  }
+  sylvieAddMirrors(project.buildscript.repositories)
+  sylvieAddMirrors(project.repositories)
+}
