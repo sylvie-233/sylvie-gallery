@@ -4,7 +4,7 @@
 
 ## 仓库定位
 
-本仓库包含「希尔薇图集」v1 的设计文档与实现代码：`docs/` 为规格与原型，`scripts/` 为本地基础服务编排，`gallery-monorepo/` 为 pnpm + Turbo 工作区（前台 Web、独立管理后台 Admin、API）。管理后台与前台独立部署、独立登录，仅共用数据库。
+本仓库包含「希尔薇图集」v1 的设计文档与实现代码：`docs/` 为规格与原型，`scripts/` 为本地基础服务编排，`gallery-monorepo/` 为 pnpm + Turbo 工作区（前台 Web、独立管理后台 Admin、API、配对 Android 客户端 Mobile）。管理后台与前台独立部署、独立登录，仅共用数据库；Android 客户端与前台 Web 共用同一套 API 与业务口径。
 
 ## 文档职责对照
 
@@ -15,6 +15,7 @@
 | `docs/美女写真网站-v1数据库设计.sql` | MySQL 8 数据库设计：25 张表，文首为设计约定，文末为种子数据。 |
 | `docs/美女写真网站-v1管理后台功能清单.md` | 管理后台规格。后台为独立应用，仅面向桌面端（≥1280px），与前台只共用数据库。 |
 | `docs/美女写真网站-v1管理后台原型.html` | 管理后台原型，同样是单文件；登录层与前台独立。 |
+| `gallery-monorepo/apps/mobile/README.md` | Android 客户端（Expo React Native）说明：技术栈、目录结构、原生模块 / Config Plugin、Gradle / Maven 国内镜像、本地运行与打包、功能清单与已知限制。 |
 
 跨文件保持一致是主要维护工作：修改规则或字段时，需同步更新 SQL（表结构、注释、种子数据）、对应功能清单，以及行为可见的两个原型。
 
@@ -28,6 +29,7 @@
 | `scripts/init/02-demo-data.sql` | 演示数据（37 套图集 / 1140 条媒体 / 公告 / 评论 / 收藏 / 订单），由 `scripts/generate-demo-data.mjs` 生成。 |
 | `gallery-monorepo/apps/web` | Next.js 15 App Router 前台，Tailwind CSS v4 + SWR；通过 rewrites 代理 `/api`。 |
 | `gallery-monorepo/apps/admin` | React + Vite + React Router 管理后台，Tailwind CSS v4 + SWR；全局客户端状态（登录会话、Toast、Confirm）用 Zustand；开发端口 3002。 |
+| `gallery-monorepo/apps/mobile` | Expo SDK 58 + React Native 0.88 Android 客户端（CNG，不提交 `android/`）：Expo Router 58（`src/app/`，`expo-router/ui` 自定义顶部标签导航）、TanStack Query + Zustand、FlashList / expo-image / expo-video、Reanimated + Gesture Handler；本地 Expo Module `modules/sylvie-file-kit` 负责保存 ZIP / 图片到系统目录；`plugins/withAndroidMirrors.js` + `scripts/gradle-china-mirrors.init.gradle` 提供 Gradle / Maven 国内镜像。详见 `apps/mobile/README.md`。 |
 | `gallery-monorepo/apps/api` | Hono API：JWT、Agent 令牌、MySQL 参数化查询、RustFS 对象存储、Sharp 图片处理、ZIP 下载、MCP。分层：`routes/` 用 `@hono/zod-openapi` 的 `createRoute` 声明接口 → `controllers/` 处理请求 → `services/` 编排业务 → `sql/` 构建参数化 SQL。`/api/docs` 为 Scalar 文档页，`/api/openapi.json` 由路由声明自动生成；`/api/mcp` 为 MCP Streamable HTTP 端点（见 `apps/api/MCP.md`）；可观测性接入与查看方式见 `apps/api/OBSERVABILITY.md`。 |
 | `gallery-monorepo/packages/types` | API 响应、DTO、枚举常量；Web 与 API 共用。 |
 | `gallery-monorepo/packages/db` | Drizzle schema（25 张表，`src/schema/`）、mysql2 连接池、事务与参数化查询封装。 |
@@ -61,6 +63,8 @@ pnpm dev:admin      # http://localhost:3002
 ```
 
 演示账号密码均为 `123456`：`admin@sylvie.cc`（管理员，后台也可输入简写 `admin`）、`demo@sylvie.cc`（注册会员）、`vip@sylvie.cc`（付费会员）。开发验证码固定为 `123456`。
+
+Android 客户端（`apps/mobile`）需 JDK 17、Android SDK 37.x 与已连接设备 / 雷电模拟器：先 `node apps/mobile/scripts/install-gradle-mirrors.mjs` 安装国内镜像 init 脚本，再 `pnpm --filter @sylvie/mobile prebuild`、`pnpm --filter @sylvie/mobile android`（或启动 Metro 后 `adb reverse tcp:8081 tcp:8081`）。应用默认请求 `http://172.16.1.2:3100`（雷电模拟器网关访问宿主机；若 sylvie API 使用 compose 默认 3000 端口，请在应用「服务器设置」改为 `http://172.16.1.2:3000` 或构建前设置 `EXPO_PUBLIC_API_BASE_URL`）。本机若 3000 / 3306 / 6379 / 9000 / 9001 被其他项目占用，可用 `MYSQL_PORT=3307 REDIS_PORT=6380 RABBITMQ_PORT=5673 MAILPIT_UI_PORT=8026 MAILPIT_SMTP_PORT=1026 S3_PORT=9002 S3_CONSOLE_PORT=9003 API_PORT=3100 docker compose -f scripts/docker-compose.yml up -d mysql redis rabbitmq mailpit rustfs api` 启动配对后端。完整说明见 `apps/mobile/README.md`。
 
 API 启动后可访问 `http://localhost:3000/api/docs` 查看接口文档，OpenAPI JSON 位于 `/api/openapi.json`。接口定义以 `createRoute` 声明为准，新增/调整接口时同步更新路由声明、validators 与响应模型。
 
@@ -97,6 +101,9 @@ MySQL 8 / InnoDB / `utf8mb4_unicode_ci`；主键统一 `BIGINT UNSIGNED AUTO_INC
 - API 统一返回 `{ code, message, data }`，成功时 `code=200`；分页统一 `{ list, total, page, pageSize, totalPages }`。
 - 共享类型以 `packages/types` 为准，修改接口时同步更新 Web 调用与 DTO。
 - 前台登录态存 `localStorage`（`sylvie_token`），请求通过 `Authorization: Bearer` 传递；不要假设存在 Cookie 会话。
+- 移动端（`apps/mobile`）登录态存 `expo-secure-store`（同为 `sylvie_token`），服务器地址存 AsyncStorage 可在应用内修改；相对资源地址（`/api/files/...`）统一经 `resolveAssetUrl` 拼接 API 源地址。查询键由 `src/api/keys.ts` 生成并包含 token / guest；写操作后按需更新缓存或失效（详情 GET 会累加浏览量，收藏 / 订阅等优先改缓存；解锁后需重新拉取详情；瀑布流每页 `pageSize` 固定 12）。
+- 移动端遵守 Continuous Native Generation：`android/` 由 `expo prebuild` 生成、不提交、不手改；原生配置通过 `app.config.ts` 与 `plugins/`（如 `withAndroidMirrors` 注入国内 Gradle / Maven 镜像与 wrapper 镜像），原生能力通过 `modules/` 下的本地 Expo Module（`sylvie-file-kit`：保存 ZIP 到下载、图片到相册）实现。Gradle 镜像见 `scripts/gradle-china-mirrors.init.gradle`（覆盖 RN / Expo 的 includeBuild 复合构建），新增原生依赖后需重新 prebuild 并确认镜像配置生效。
+- 移动端与 Web 共用 `@sylvie/types` / `@sylvie/utils`；纯工具函数单测放 `apps/mobile/tests/`（Vitest，目录镜像 `src/`），不依赖 React Native 运行时。
 - 后台独立登录态存 `sylvie_admin_token`（勾选「记住我」用 localStorage，否则 sessionStorage），由 Zustand `useAuthStore` 统一管理读写；所有后台接口位于 `/api/admin/*`，由 `authenticate + requireAdmin` 保护。后台服务端数据（列表、详情、看板）统一用 SWR，写操作后通过 `revalidateAll()` / `mutate()` 刷新。
 - 后台所有写操作必须调用 `logAdminOp` 写入 `admin_op_log`；标签收录数、作者图集数、评论数等冗余字段需在同一事务或操作后重算。
 - API 数据库访问使用参数化 SQL，语句统一放在 `apps/api/src/sql/*.sql.ts` 并以 `{ sql, params }` 返回；列表计数与冗余字段需事务内同步。Drizzle schema 仅作为表结构的类型化映射（`db.db` 查询构建器），服务层仍以参数化 SQL 为主。
@@ -112,7 +119,7 @@ MySQL 8 / InnoDB / `utf8mb4_unicode_ci`；主键统一 `BIGINT UNSIGNED AUTO_INC
 - 支付统一使用 `@sylvie/payment`，API 侧封装在 `apps/api/src/services/payment.service.ts`：开发阶段配置支付宝沙箱（`ALIPAY_MOCK=false` + 沙箱网关与密钥），本地默认仍是 `ALIPAY_MOCK=true` 模拟支付。真实支付流程为「创建订单 → 跳转收银台 → 异步通知验签 → MQ 异步履约（不可用时同步兜底）→ 幂等标记已支付并开通会员」。异步通知必须验签并校验金额，履约统一走 `fulfillVipOrder`。后台退款在真实支付模式下先调用 `alipay.trade.refund`（幂等号 = 订单号），成功后才本地标记退款并收回权益；支付宝退款失败时本地状态不变。API 侧通过 `createPayment({ provider: 'alipay', alipay })` 装配门面；新增服务商（如微信支付）实现 `PaymentProvider` 并在 `createPayment` 注册，业务侧继续使用统一门面。
 - 消息队列统一使用 `@sylvie/mq`，API 侧入口 `apps/api/src/mq/index.ts`：支付成功事件发布到 `${MQ_QUEUE_PREFIX}.payment.paid`，消费端幂等履约并登记会员到期通知；`MQ_ENABLED=false` 或 MQ 不可用时自动退化为同步履约。新增事件按同样模式声明事件类型、队列与消费者。
 - 测试约定：纯函数、validators、`sql/*.sql.ts` 构建器与中间件必须补测试，统一放在 `apps/api/tests/` 下与 `src/` 对应的子目录；数据库 / 缓存 / 外部服务用 `vi.mock`，不要在单测中连接真实依赖。新增中间件时同时覆盖「放行 / 拒绝 / 依赖故障降级」三类路径。跨模块集成测试（真实 HTTP + 数据库）暂不纳入单测，需要时在 `tests/` 下单独建目录并配置独立 tsconfig。
-- 原型仅作视觉与交互参考，实际页面以 Web/Admin 实现为准；三者视觉语言一致：深色背景、玫红 `#ff2d55`、渐变「希」字 Logo。
+- 原型仅作视觉与交互参考，实际页面以 Web/Admin/Mobile 实现为准；各端视觉语言一致：深色背景、玫红 `#ff2d55`、渐变「希」字 Logo。
 
 ## Git 工作流
 
