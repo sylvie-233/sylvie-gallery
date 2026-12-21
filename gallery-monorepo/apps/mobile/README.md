@@ -186,7 +186,8 @@ sh gradlew :app:assembleRelease
 产物：
 
 - `android/app/build/outputs/apk/debug/app-debug.apk`
-- `android/app/build/outputs/apk/release/app-release.apk`
+- `android/app/build/outputs/apk/release/app-release.apk`（arm64-v8a + x86_64 通用包）
+- 本次交付的 Release APK 另存于 `apps/mobile/dist/android/sylvie-gallery-1.0.0-release.apk`（`dist/` 已 gitignore）
 
 安装：`adb install -r <apk 路径>`。正式发布前请替换签名密钥、关闭明文流量（改用 HTTPS）并配置正式 API 地址。
 
@@ -231,6 +232,7 @@ sh gradlew :app:assembleRelease
 | 图片加载慢 / 失败 | 外链 picsum 受网络影响；下拉刷新重试，失败会显示渐变「希」字占位 |
 | 首次 Gradle 构建极慢 | 确认已执行 `node apps/mobile/scripts/install-gradle-mirrors.mjs`；调试时限制 `x86_64` ABI；首次 C++ 编译耗时属正常 |
 | 构建报 `ninja: error: manifest 'build.ninja' still dirty after 100 tries` | Windows 长路径问题：安装 CMake 4.1.2（SDK Manager），并确认 `plugins/withAndroidMirrors.js` 已在 `android/build.gradle` 与 `android/app/build.gradle` 注入 `version = '4.1.2'`；必要时重新 prebuild |
+| Metro 8081 端口被占用 | 改用 `pnpm --filter @sylvie/mobile start -- --dev-client --port 8090`，执行 `adb reverse tcp:8090 tcp:8090`，并让 Dev Client 连接 `http://localhost:8090` |
 | ZIP / 图片保存位置 | ZIP 在系统「下载」（`/sdcard/Download`），图片在相册 `Pictures/SylvieGallery`（`adb shell ls /sdcard/Pictures/SylvieGallery`） |
 | 构建报 SDK 缺失 | 确认 `ANDROID_HOME` 指向已安装 Platform 37.x / Build-Tools 37.0.0 的 SDK；本机为 `D:\MyApp\android\sdk` |
 | 修改原生配置后未生效 | 重新执行 `pnpm --filter @sylvie/mobile prebuild` 并重新编译；不要直接编辑 `android/` |
